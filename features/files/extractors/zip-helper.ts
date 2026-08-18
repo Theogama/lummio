@@ -11,8 +11,16 @@ export type ZipEntry = {
 
 const inflateBuffer = async (compressed: Uint8Array): Promise<Uint8Array> => {
   if (typeof DecompressionStream !== "undefined") {
+    const normalized = new Uint8Array(
+      compressed.buffer.slice(
+        compressed.byteOffset,
+        compressed.byteOffset + compressed.byteLength,
+      ) as ArrayBuffer,
+    );
+    const body = new Blob([normalized]);
+
     try {
-      const stream = new Response(compressed).body?.pipeThrough(
+      const stream = new Response(body).body?.pipeThrough(
         new DecompressionStream("deflate-raw"),
       );
       if (stream) {
@@ -22,7 +30,7 @@ const inflateBuffer = async (compressed: Uint8Array): Promise<Uint8Array> => {
     } catch {
       // fallback if deflate-raw header requires standard deflate
       try {
-        const stream = new Response(compressed).body?.pipeThrough(
+        const stream = new Response(body).body?.pipeThrough(
           new DecompressionStream("deflate"),
         );
         if (stream) {
