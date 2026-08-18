@@ -19,9 +19,18 @@ import { parseFreeModels, type CatalogModel } from "@/infrastructure/model-catal
 const CATALOG_URL = "https://openrouter.ai/api/v1/models";
 const CATALOG_TTL_SECONDS = 3600;
 
+let cachedCatalog: readonly CatalogModel[] | null = null;
+let cachedCatalogAt = 0;
+
 export const fetchFreeModelCatalog = async (): Promise<
   readonly CatalogModel[] | null
 > => {
+  const now = Date.now();
+
+  if (cachedCatalog && now - cachedCatalogAt < CATALOG_TTL_SECONDS * 1000) {
+    return cachedCatalog;
+  }
+
   try {
     const response = await fetch(CATALOG_URL, {
       headers: { Accept: "application/json" },
@@ -33,7 +42,7 @@ export const fetchFreeModelCatalog = async (): Promise<
         `[model-catalog] OpenRouter answered ${response.status} ${response.statusText}`,
       );
 
-      return null;
+      return cachedCatalog ?? null;
     }
 
     const models = parseFreeModels(await response.json());
@@ -41,13 +50,15 @@ export const fetchFreeModelCatalog = async (): Promise<
     if (!models || models.length === 0) {
       console.error("[model-catalog] the catalog parsed to nothing usable");
 
-      return null;
+      return cachedCatalog ?? null;
     }
 
+    cachedCatalog = models;
+    cachedCatalogAt = now;
     return models;
   } catch (error) {
     console.error("[model-catalog] could not reach OpenRouter", error);
 
-    return null;
+    return cachedCatalog ?? null;
   }
 };
